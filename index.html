@@ -1,0 +1,535 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Bingo PRO MAX+</title>
+
+
+<style>
+body { 
+    font-family: Arial; 
+    text-align: center;
+    background-color: #ffbeff; 
+}
+
+/* 🔹 Cartón más limpio y separado del fondo */
+.carton { 
+    display: inline-block; 
+    margin: 20px;
+    background-color: white;      /* 👈 clave */
+    padding: 15px;
+    border-radius: 10px;
+    box-shadow: 0 4px 10px rgba(0,0,0,0.2);
+}
+
+/* número del cartón */
+.numero-carton { 
+    font-weight: bold; 
+    margin-bottom: 10px;
+    font-size: 18px;
+}
+
+/* tabla */
+table { 
+    border-collapse: collapse; 
+    background-color: white;      /* 👈 evita que entre el fondo */
+}
+
+/* encabezado BINGO */
+th {
+    background-color: #f2f2f2;
+    font-weight: bold;
+}
+
+/* celdas */
+td, th {
+    width: 50px;
+    height: 50px;
+    border: 1px solid #333;       /* más suave */
+    text-align: center;
+}
+
+/* marcado normal */
+.marcado { 
+    background-color: #ff66cc; 
+    color: white;
+    font-weight: bold;
+}
+
+/* ganador */
+.ganador { 
+    background-color: #ff1493 !important; 
+    color: white;
+}
+
+/* inputs */
+input { 
+    width: 100%; 
+    height: 100%;
+    border: none;
+    text-align: center;
+    font-size: 16px;
+    background: transparent;
+}
+
+/* botones activos */
+button.activo { 
+    background-color: lightgreen; 
+}
+    #numero {
+    width: 120px;
+    height: 45px;
+    font-size: 20px;
+    text-align: center;
+    background-color: white;
+    border: 2px solid #333;
+    border-radius: 8px;
+    margin-right: 10px;
+}
+
+button {
+    padding: 10px 20px;
+    font-size: 16px;
+    border-radius: 8px;
+    border: none;
+    cursor: pointer;
+}
+
+button:hover {
+    opacity: 0.9;
+}
+#tablaNumeros {
+    position: fixed;
+    bottom: 10px;
+    left: 10px;
+
+    background: white;
+    padding: 10px;
+    border-radius: 10px;
+
+    box-shadow: 0 4px 10px rgba(0,0,0,0.3);
+
+    display: grid;
+    grid-template-columns: repeat(15, 30px); /* 👈 15 columnas */
+    grid-auto-flow: row;
+    gap: 5px;
+}
+.num-mini {
+    width: 28px;
+    height: 28px;
+
+    font-size: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    border: 1px solid #ccc;
+    border-radius: 5px;
+
+    background: #eee;
+}
+
+.num-mini.marcado {
+    background: #ff1493;
+    color: white;
+    font-weight: bold;
+}
+</style>
+</head>
+
+<body>
+
+<h1> BINGO LOS TRAMPOSOS</h1>
+
+<button onclick="agregarCarton()">➕ Agregar Cartón</button>
+<button onclick="eliminarCarton()">❌ Eliminar último</button>
+<button onclick="reiniciarRonda()">🔄 Nueva ronda</button>
+
+<hr>
+
+<h3>binguitos</h3>
+
+<div id="modos">
+<button onclick="toggleModo(this,'N2')">N</button>
+<button onclick="toggleModo(this,'C')">C</button>
+<button onclick="toggleModo(this,'T')">T</button>
+<button onclick="toggleModo(this,'X')">X</button>
+<button onclick="toggleModo(this,'U')">U</button>
+<button onclick="toggleModo(this,'L')">L</button>
+<button onclick="toggleModo(this,'H')">H</button>
+<button onclick="toggleModo(this,'Z')">Z</button>
+<button onclick="toggleModo(this,'esquinas')">4 Esquinas</button>
+<button onclick="toggleModo(this,'contorno')">Contorno</button>
+<button onclick="toggleModo(this,'B')">B</button>
+<button onclick="toggleModo(this,'I')">I</button>
+<button onclick="toggleModo(this,'N')">N</button>
+<button onclick="toggleModo(this,'G')">G</button>
+<button onclick="toggleModo(this,'O')">O</button>
+
+
+
+</div>
+
+<hr>
+
+<div id="contenedor"></div>
+<div id="tablaNumeros"></div>
+
+<hr>
+
+<h3>Ingresar número</h3>
+<input type="number" id="numero">
+<button onclick="marcar()">Marcar</button>
+
+
+<h2 id="resultado"></h2>
+
+<script>
+let cartones = [];
+let contadorCarton = 1;
+let modosActivos = new Set();
+
+function toggleModo(btn, modo) {
+    btn.classList.toggle("activo");
+    modosActivos.has(modo) ? modosActivos.delete(modo) : modosActivos.add(modo);
+}
+
+function crearCarton() {
+    let cont = document.createElement("div");
+    cont.className = "carton";
+
+    let titulo = document.createElement("div");
+    titulo.className = "numero-carton";
+    titulo.innerText = "Cartón #" + contadorCarton;
+    cont.appendChild(titulo);
+
+    let tabla = document.createElement("table");
+
+    let letras = ["B","I","N","G","O"];
+    let header = document.createElement("tr");
+    letras.forEach(l => {
+        let th = document.createElement("th");
+        th.innerText = l;
+        header.appendChild(th);
+    });
+    tabla.appendChild(header);
+
+    let datos = [];
+    let marcado = [];
+
+    for (let i = 0; i < 5; i++) {
+        let fila = document.createElement("tr");
+        datos[i] = [];
+        marcado[i] = [];
+
+        for (let j = 0; j < 5; j++) {
+            let celda = document.createElement("td");
+
+            // centro libre
+            if (i === 2 && j === 2) {
+                celda.innerText = "X";
+                celda.classList.add("marcado");
+                datos[i][j] = 0;
+                marcado[i][j] = true;
+            } else {
+                let input = document.createElement("input");
+                input.type = "number";
+
+                input.onchange = function() {
+                    datos[i][j] = parseInt(this.value);
+                    marcado[i][j] = false;
+                };
+
+                celda.appendChild(input);
+            }
+
+            fila.appendChild(celda);
+        }
+        tabla.appendChild(fila);
+    }
+
+    cont.appendChild(tabla);
+
+    cartones.push({id: contadorCarton, datos, marcado, tabla});
+    contadorCarton++;
+
+    return cont;
+}
+
+function agregarCarton() {
+    document.getElementById("contenedor").appendChild(crearCarton());
+}
+
+function eliminarCarton() {
+    if (cartones.length > 0) {
+        cartones.pop();
+        let cont = document.getElementById("contenedor");
+        cont.removeChild(cont.lastChild);
+    }
+}
+
+function marcar() {
+    let num = parseInt(document.getElementById("numero").value);
+    let mini = document.getElementById("num-" + num);
+    if (mini) mini.classList.add("marcado");
+    let res = document.getElementById("resultado");
+    res.innerHTML = "";
+
+    for (let c of cartones) {
+        for (let i=0;i<5;i++){
+            for (let j=0;j<5;j++){
+                if (c.datos[i][j] === num) c.marcado[i][j] = true;
+            }
+        }
+
+        actualizarVista(c);
+
+        let resultados = verificar(c);
+
+        if (resultados.length > 0) {
+            res.innerHTML += "🔥 Cartón #" + c.id + ": " + resultados.join(", ") + "<br>";
+            pintarGanador(c, resultados.includes("COMPLETO"));
+        }
+    }
+}
+
+function actualizarVista(c) {
+    let t = c.tabla;
+
+    for (let i=0;i<5;i++){
+        for (let j=0;j<5;j++){
+            let celda = t.rows[i+1].cells[j];
+
+            if (!(i===2 && j===2)) {
+                if (c.marcado[i][j]) {
+                    celda.classList.add("marcado");
+                    celda.innerText = c.datos[i][j] || "";
+                } else {
+                     celda.classList.remove("marcado");
+                    celda.innerText = c.datos[i][j] || "";
+                }
+            }
+        }
+    }
+}
+
+function verificar(c) {
+    let wins = [];
+
+    for (let modo of modosActivos) {
+
+        if (modo==="esquinas") {
+            if (c.marcado[0][0]&&c.marcado[0][4]&&c.marcado[4][0]&&c.marcado[4][4])
+                wins.push("4 esquinas");
+        }
+
+        if (modo==="contorno") {
+            let ok=true;
+            for(let i=0;i<5;i++){
+                if(!c.marcado[0][i]||!c.marcado[4][i]||!c.marcado[i][0]||!c.marcado[i][4]) ok=false;
+            }
+            if(ok) wins.push("contorno");
+        }
+
+        if (modo==="X") {
+            let ok=true;
+            for(let i=0;i<5;i++){
+                if(!c.marcado[i][i]||!c.marcado[i][4-i]) ok=false;
+            }
+            if(ok) wins.push("X");
+        }
+
+        if (modo==="T") {
+            let ok=true;
+            for(let j=0;j<5;j++) if(!c.marcado[0][j]) ok=false;
+            for(let i=0;i<5;i++) if(!c.marcado[i][2]) ok=false;
+            if(ok) wins.push("T");
+        }
+
+        if (modo==="C") {
+            let ok=true;
+            for(let i=0;i<5;i++) if(!c.marcado[i][0]) ok=false;
+            for(let j=0;j<5;j++) if(!c.marcado[0][j]||!c.marcado[4][j]) ok=false;
+            if(ok) wins.push("C");
+        }
+
+        if (["B","I","N","G","O"].includes(modo)) {
+            let col = ["B","I","N","G","O"].indexOf(modo);
+            let ok=true;
+            for(let i=0;i<5;i++) if(!c.marcado[i][col]) ok=false;
+            if(ok) wins.push("columna "+modo);
+        }
+        if (modo === "L") {
+             let ok = true;
+
+    // columna izquierda
+            for (let i = 0; i < 5; i++) {
+            if (!c.marcado[i][0]) ok = false;
+    }
+
+    // base inferior
+            for (let j = 0; j < 5; j++) {
+            if (!c.marcado[4][j]) ok = false;
+    }
+
+            if (ok) wins.push("L");
+        }
+            if (modo === "H") {
+    let ok = true;
+
+    // lados verticales
+    for (let i = 0; i < 5; i++) {
+        if (!c.marcado[i][0] || !c.marcado[i][4]) ok = false;
+    }
+
+    // barra central
+    for (let j = 0; j < 5; j++) {
+        if (!c.marcado[2][j]) ok = false;
+    }
+
+    if (ok) wins.push("H");
+}
+if (modo === "Z") {
+    let ok = true;
+
+    // fila superior
+    for (let j = 0; j < 5; j++) {
+        if (!c.marcado[0][j]) ok = false;
+    }
+
+    // diagonal
+    for (let i = 0; i < 5; i++) {
+        if (!c.marcado[i][4 - i]) ok = false;
+    }
+
+    // fila inferior
+    for (let j = 0; j < 5; j++) {
+        if (!c.marcado[4][j]) ok = false;
+    }
+
+    if (ok) wins.push("Z");
+}
+        
+        // 🔹 LETRA U
+if (modo === "U") {
+    let ok = true;
+
+    // lados verticales
+    for (let i = 0; i < 5; i++) {
+        if (!c.marcado[i][0] || !c.marcado[i][4]) ok = false;
+    }
+
+    // base
+    for (let j = 0; j < 5; j++) {
+        if (!c.marcado[4][j]) ok = false;
+    }
+
+    if (ok) wins.push("U");
+}
+
+
+// 🔹 LETRA N (diagonal + lados)
+    if (modo === "N2") {
+    let ok = true;
+
+    for (let i = 0; i < 5; i++) {
+        if (!c.marcado[i][0]) ok = false;          // lado izquierdo
+        if (!c.marcado[i][4]) ok = false;          // lado derecho
+        if (!c.marcado[i][i]) ok = false;          // diagonal
+    }
+
+    if (ok) wins.push("N");
+}
+    }
+
+    let completo = c.marcado.flat().every(x=>x);
+    if(completo) wins.push("COMPLETO");
+
+    return wins;
+}
+
+function pintarGanador(c, completo) {
+    let t = c.tabla;
+
+    for (let i=0;i<5;i++){
+        for (let j=0;j<5;j++){
+            let celda = t.rows[i+1].cells[j];
+            if (c.marcado[i][j]) {
+                celda.classList.add("ganador");
+            }
+        }
+    }
+
+    if (completo) {
+        for (let i=0;i<5;i++){
+            for (let j=0;j<5;j++){
+                t.rows[i+1].cells[j].classList.add("ganador");
+            }
+        }
+    }
+}
+function reiniciarRonda() {
+    for (let c of cartones) {
+
+        for (let i = 0; i < 5; i++) {
+            for (let j = 0; j < 5; j++) {
+
+                if (i === 2 && j === 2) {
+                    c.marcado[i][j] = true;
+                } else {
+                    c.marcado[i][j] = false;
+                }
+
+                let celda = c.tabla.rows[i+1].cells[j];
+
+                celda.classList.remove("marcado");
+                celda.classList.remove("ganador");
+
+                if (!(i === 2 && j === 2)) {
+                    celda.innerText = c.datos[i][j] || "";
+                } else {
+                    celda.innerText = "X";
+                    celda.classList.add("marcado");
+                }
+            }
+        }
+    }
+
+        // 🔄 limpiar tabla de números 1–90
+    for (let i = 1; i <= 90; i++) {
+        let mini = document.getElementById("num-" + i);
+        if (mini) {
+            mini.classList.remove("marcado");
+        }
+    }
+    document.getElementById("resultado").innerHTML = "";
+}
+document.addEventListener("keydown", function(e) {
+
+    let inputNumero = document.getElementById("numero");
+
+    // SOLO si estás escribiendo en el input principal
+    if (e.key === "Enter" && document.activeElement === inputNumero) {
+        marcar();
+        inputNumero.value = "";
+        inputNumero.focus();
+    }
+});
+function crearTablaNumeros() {
+    let cont = document.getElementById("tablaNumeros");
+
+    for (let i = 1; i <= 75; i++) {   // 👈 hasta 75
+        let div = document.createElement("div");
+        div.className = "num-mini";
+        div.id = "num-" + i;
+        div.innerText = i;
+        cont.appendChild(div);
+    }
+}
+
+// crear al iniciar
+crearTablaNumeros();
+</script>
+
+</body>
+</html>
